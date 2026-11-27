@@ -1,16 +1,216 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'"><title>Memora</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="workspace.css"></head><body class="workspace">
-<header class="window-header"><strong id="window-title">Memora</strong><button id="window-close">Fechar</button></header><p id="workspace-error" class="workspace-error" role="alert" hidden></p>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data:; object-src 'none'; base-uri 'none'"><title>Memora</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="app-theme.css"><link rel="stylesheet" href="history-redesign.css"><link rel="stylesheet" href="settings-redesign.css"></head><body class="workspace">
+<header class="window-header"><img src="../assets/memora-icon.svg" width="28" height="28" alt=""><strong id="window-title">Memora</strong><nav class="main-tabs" aria-label="Navegação"><button type="button" data-view="history">Histórico</button><button type="button" data-view="reader">Transcrição</button><button type="button" data-view="settings">Configurações</button><button type="button" data-view="storage">Armazenamento</button></nav><span id="navigation-state" class="sr-only" role="status"></span><button id="window-close">Fechar</button></header><p id="workspace-error" class="workspace-error" role="alert" hidden></p>
 <section id="history-page" class="history-layout" hidden>
 <aside class="calendar-sidebar" aria-label="Calendário de gravações"><label class="field" for="tag-filter">Filtrar por etiqueta</label><select id="tag-filter"><option value="">Todas as etiquetas</option></select><div class="month-heading"><button id="month-previous" aria-label="Mês anterior">‹</button><h2 id="calendar-month" aria-live="polite"></h2><button id="month-next" aria-label="Próximo mês">›</button></div>
 <div class="weekdays" aria-hidden="true"><span>DOM</span><span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span></div><div id="calendar-days" class="calendar-days" role="group" aria-label="Dias do mês"></div>
 <div class="calendar-legend"><span class="day-dot"></span>Dias com gravações</div><button id="calendar-today" class="text-button">Hoje</button><button id="undated-recordings" class="text-button" hidden>Gravações sem data</button>
-<div class="sidebar-bottom"><button id="record-folder-open" class="text-button">Abrir pasta</button></div></aside>
-<main class="day-content"><div class="day-heading"><h1 id="day-title"></h1><p id="day-count" class="muted" aria-live="polite"></p></div><div id="recording-list" class="recording-list" aria-label="Gravações do dia"></div><div id="day-empty" class="empty-day" hidden><strong>Nenhuma gravação neste dia</strong><p>Escolha um dia marcado no calendário.</p></div>
-<section id="selection-details" class="selection-details"><div><h2 id="selected-title">Selecione uma gravação</h2><p id="selection-state" class="hint" role="status"></p></div><div class="selection-actions"><button id="record-view" class="primary" disabled>Ver transcrição</button><button id="record-rename" disabled>Renomear</button><button id="record-retry" class="text-button" disabled>Transcrever selecionada</button></div>
-<form id="rename-form" hidden><label class="field" for="rename-title">Nome da gravação</label><div class="input-action"><input id="rename-title" maxlength="160" required><button id="rename-save" type="submit">Salvar</button><button id="rename-cancel" type="button">Cancelar</button></div></form><form id="tags-form"><label class="field" for="record-tags">Etiquetas da gravação</label><div class="input-action"><input id="record-tags" maxlength="1024" placeholder="Equipe, Planejamento" aria-describedby="tags-state"><button id="tags-save" type="submit">Salvar etiquetas</button></div><p id="tags-state" class="hint" role="status"></p></form></section></main></section>
-<main id="settings-page" class="settings-page" hidden><div class="settings-grid"><section class="settings-card"><h1>Fontes de áudio</h1><p id="monitor-state" class="hint" role="status">Carregando fontes…</p>
-<label class="field" for="record-mic">Microfone</label><select id="record-mic" disabled></select><meter id="level-microphone" min="0" max="1" value="0" aria-label="Sinal do microfone"></meter>
-<label class="field" for="record-source">Áudio do computador</label><select id="record-source" disabled></select><meter id="level-computer" min="0" max="1" value="0" aria-label="Sinal do computador"></meter>
-<button id="record-refresh" class="text-button">Atualizar fontes</button><details id="capture-info"><summary>Sobre a medição e a captura</summary><p class="hint">Os medidores acessam as fontes selecionadas mesmo sem gravar. Fora da gravação, o áudio é descartado: nenhum arquivo ou transcrição é criado. Escolha “Sem microfone” e “Sem áudio do computador” para desligar a medição.</p><p class="hint">Saídas virtuais são capturadas na saída selecionada. O Memora não encaminha áudio de volta nem altera a saída do sistema.</p></details><p class="hint consent-note">Avise os participantes antes de gravar.</p></section>
-<section class="settings-card"><h1>Atalhos e identidade local</h1><label class="field" for="shortcut-input">Gravar / parar</label><div class="input-action shortcut-action"><input id="shortcut-input" placeholder="Pressione uma tecla F ou combinação" readonly><button id="shortcut-save">Salvar</button></div><button id="shortcut-disable" class="text-button">Desativar atalho</button><p id="shortcut-state" class="hint" role="status"></p><label class="check"><input id="feedback-enabled" type="checkbox">Mostrar popover ao iniciar e parar.</label><label class="field" for="marker-shortcut-input">Marcar momento durante gravação</label><div class="input-action shortcut-action"><input id="marker-shortcut-input" readonly placeholder="Pressione uma tecla F ou combinação"><button id="marker-shortcut-save">Salvar</button></div><button id="marker-shortcut-disable" class="text-button">Desativar atalho de marcador</button><p id="marker-shortcut-state" class="hint" role="status"></p><form id="user-name-form"><label class="field" for="user-name">Seu nome padrão</label><div class="input-action"><input id="user-name" maxlength="100" autocomplete="name"><button id="user-name-save" type="submit">Salvar</button></div><p class="hint">Usado ao confirmar “Sou eu” em um trecho. Cadastrar o nome não reconhece sua voz.</p><p id="user-name-state" class="hint" role="status"></p></form><p class="hint desktop-note">A janela acompanha a Mesa atual.</p></section></div>
-<details id="cleanup-settings"><summary>Armazenamento e limpeza</summary><div class="nested-body"><p class="hint">Arquivos elegíveis para limpeza: somente áudio e transcrições que o Memora pode apagar agora. Sessões em uso, modelos, histórico e anotações ficam fora deste total.</p><strong id="storage-total" class="storage-total">Calculando…</strong><dl class="storage-lines"><dt>Áudios</dt><dd id="storage-audio"></dd><dt>Transcrições</dt><dd id="storage-transcripts"></dd><dt>Histórico e outros arquivos preservados</dt><dd id="storage-other"></dd><dt>Modelos, runtimes e caches · fora da limpeza</dt><dd id="storage-engine"></dd></dl><p id="storage-recoverable" class="hint"></p><p id="storage-protected" class="hint"></p><p id="storage-ram" class="hint"></p><label class="field" for="cleanup-date">Sessões iniciadas até esta data local, inclusive</label><input id="cleanup-date" type="date"><label class="check"><input id="cleanup-audio" type="checkbox" checked>Áudios</label><label class="check"><input id="cleanup-transcripts" type="checkbox">Transcrições</label><p class="hint">Sessões em uso e modelos são preservados. Transcrições inclui análises, candidatas, backups de texto e nomes por gravação. Exportações fora das gravações ficam preservadas. Os metadados ficam no histórico.</p><button id="cleanup-preview">Revisar limpeza</button><div id="cleanup-review" class="cleanup-review" hidden><strong id="cleanup-summary"></strong><p id="cleanup-detail" class="hint"></p><div class="actions"><button id="cleanup-cancel">Cancelar</button><button id="cleanup-apply" class="danger">Excluir arquivos revisados</button></div></div><p id="cleanup-state" class="hint" role="status"></p></div></details><details id="app-information" class="settings-disclosure"><summary>Informações do aplicativo</summary><div class="nested-body"><p id="transcription-profile" class="hint"></p><p class="hint">Ao salvar, a transcrição começa automaticamente. Áudio e transcrições permanecem neste Mac.</p><p id="app-build" class="local-path"></p><p id="mcp-state" class="hint"></p></div></details></main><script type="module" src="workspace.js"></script></body></html>
+<div class="sidebar-bottom"><button id="record-folder-open" class="text-button">Abrir pasta</button><button id="record-mac-controls" class="text-button" type="button" hidden>Gravação no Mac</button></div></aside>
+<main class="day-content"><div class="day-heading"><div><h1 id="day-title"></h1><p id="day-count" class="muted" aria-live="polite"></p></div>
+<div class="history-tools">
+<form class="history-search" id="history-search-form"><label for="history-search">Buscar</label><input id="history-search" type="search" placeholder="Título ou etiqueta · todos os dias" autocomplete="off"></form>
+<button id="history-import" type="button" popovertarget="history-import-popover">Importar mídia</button>
+</div></div>
+<div id="history-import-popover" popover role="dialog" aria-labelledby="history-import-title">
+<form id="history-import-form">
+<h2 id="history-import-title">Importar mídia</h2>
+<label for="history-import-name">Nome da reunião</label>
+<input id="history-import-name" type="text" maxlength="160" placeholder="Nome do arquivo por padrão" autofocus>
+<div class="history-import-datetime">
+<div>
+<label for="history-import-date">Data da reunião</label>
+<input id="history-import-date" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" required>
+</div>
+<div>
+<label for="history-import-time">Horário de início</label>
+<input id="history-import-time" type="time">
+</div>
+</div>
+<label for="history-import-file">Arquivo de áudio ou vídeo</label>
+<div class="history-import-file-field">
+<input id="history-import-file" type="file" accept="audio/*,video/*,.m4a,.mov,.mp4,.aif,.aiff,.caf,.flac" required>
+<span class="history-import-file-button" aria-hidden="true">Selecionar arquivo</span>
+<span id="history-import-filename" aria-hidden="true" hidden></span>
+</div>
+<p id="history-import-error" role="alert" hidden></p>
+<div class="history-import-actions"><button id="history-import-cancel" type="button">Cancelar</button><button id="history-import-save" class="primary" type="submit" disabled>Salvar</button></div>
+</form></div>
+<section id="queue-overview" class="queue-overview" aria-label="Fila de transcrição" hidden><header><h2>EM PROCESSAMENTO</h2><span id="queue-count" class="queue-count"></span></header><p id="queue-current"></p><progress id="queue-progress" max="100" aria-label="Progresso da análise"></progress><p id="queue-time"></p><div id="queue-jobs" class="queue-jobs"></div></section><p id="history-action-state" class="hint" role="status" aria-live="polite" hidden></p>
+<div id="recording-list" class="recording-list" aria-label="Gravações do dia">
+<section id="selection-details" class="selection-details" aria-label="Opções da gravação selecionada" hidden><p id="selection-state" class="hint" role="status" hidden></p><div class="selection-actions"><button id="record-images" disabled>Imagens</button><button id="record-rename" disabled>Renomear</button><button id="record-analysis-cancel" class="text-button" hidden>Cancelar análise</button><button id="record-retry" class="text-button" disabled>Transcrever selecionada</button></div>
+<p id="analysis-action-state" class="hint" role="status" hidden></p><form id="rename-form" hidden><label class="field" for="rename-title">Nome da gravação</label><div class="input-action"><input id="rename-title" maxlength="160" required><button id="rename-save" type="submit">Salvar</button><button id="rename-cancel" type="button">Cancelar</button></div></form><div id="tag-choices" class="tag-choices" aria-label="Etiquetas existentes"></div><div class="meeting-delete"><button id="delete-audio" class="text-button danger">Apagar somente áudio</button><button id="delete-transcript" class="text-button danger" type="button" disabled>Apagar somente transcrição</button><button id="delete-images" class="text-button danger" type="button" disabled>Apagar somente imagens</button><button id="delete-both" class="text-button danger">Excluir reunião completa</button></div><form id="tags-form"><label class="field" for="record-tags">Criar etiqueta</label><div class="input-action"><input id="record-tags" maxlength="1024" placeholder="Nome da nova etiqueta" aria-describedby="tags-state"><button id="tags-save" type="submit">Criar etiqueta</button></div><p id="tags-state" class="hint" role="status"></p></form></section>
+</div><div id="day-empty" class="empty-day" hidden><strong>Nenhuma gravação neste dia</strong><p>Escolha um dia marcado no calendário.</p></div></main></section>
+<main id="settings-page" class="settings-page" hidden><div class="settings-grid">
+<section class="settings-card audio-settings">
+  <h1>Fontes de áudio</h1>
+  <div class="audio-device-heading">
+    <p id="monitor-state" class="hint" role="status">Carregando fontes…</p>
+    <button id="record-refresh" type="button" class="text-button audio-refresh"><span aria-hidden="true">⟳</span>Buscar dispositivos novamente</button>
+  </div>
+  <div class="audio-device-row">
+    <label class="field" for="record-mic">Microfone</label>
+    <div><select id="record-mic" disabled></select><meter id="level-microphone" min="0" max="1" value="0" aria-label="Sinal do microfone"></meter></div>
+  </div>
+  <div class="audio-device-row">
+    <label class="field" for="record-source">Áudio do computador</label>
+    <div><select id="record-source" disabled></select><meter id="level-computer" min="0" max="1" value="0" aria-label="Sinal do computador"></meter></div>
+  </div>
+  <div class="audio-app-settings">
+    <label class="field" for="system-audio-mode">Aplicativos no áudio do sistema</label>
+    <div class="audio-mode-row">
+      <select id="system-audio-mode"><option value="all">Todos os apps da saída selecionada</option><option value="apps">Somente aplicativos escolhidos</option></select>
+      <button id="audio-apps-refresh" type="button" class="text-button audio-refresh" hidden><span aria-hidden="true">⟳</span>Recarregar lista</button>
+    </div>
+    <div id="system-audio-apps-settings" hidden>
+      <label id="audio-app-picker-label" class="field" for="audio-app-toggle">Aplicativos escolhidos</label>
+      <div class="audio-app-field">
+        <button id="audio-app-toggle" class="audio-app-toggle" type="button" popovertarget="audio-app-menu" aria-expanded="false" disabled>
+          <span id="audio-app-placeholder">Escolher aplicativos</span><span class="audio-app-chevron" aria-hidden="true"></span>
+        </button>
+        <div id="audio-app-chips" class="audio-app-chips"></div>
+      </div>
+      <div id="audio-app-menu" class="audio-app-menu" popover="auto" role="group" aria-labelledby="audio-app-picker-label">
+        <input type="search" id="audio-app-search" placeholder="Buscar aplicativo" aria-label="Buscar aplicativo" autocomplete="off" autofocus>
+        <div id="system-audio-apps" class="audio-app-options" role="group" aria-label="Aplicativos disponíveis"></div>
+        <p class="hint" id="audio-app-empty" role="status" hidden>Nenhum aplicativo encontrado.</p>
+      </div>
+      <p id="system-audio-state" class="hint" role="status" hidden></p>
+    </div>
+  </div>
+  <details id="capture-info"><summary>Sobre a captura de áudio</summary><p class="hint">Os medidores acessam as fontes selecionadas mesmo fora da gravação. Se a gravação retroativa estiver ligada, o áudio recente fica temporariamente na memória.</p><p class="hint">O filtro inclui o aplicativo inteiro, com todas as abas do navegador.</p></details>
+  <p class="hint consent-note">Avise os participantes antes de gravar.</p>
+</section>
+<section class="settings-card"><h1>Gravação retroativa</h1><label class="check"><input id="retroactive-enabled" type="checkbox">Gravação retroativa</label><p class="hint">Ao habilitar, o Memora captura temporariamente o intervalo escolhido das fontes selecionadas em memória, mesmo fora de reuniões. O trecho antigo é substituído, sem criar arquivos nem transcrever.</p><p class="hint">O mudo do Meet ou Discord pode não silenciar o microfone do Memora. Desligar esta opção descarta o buffer, sem encerrar uma gravação em andamento.</p><label class="field" for="retroactive-seconds">Quanto tempo manter antes de Gravar</label><select id="retroactive-seconds"><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="120">2 minutos · padrão</option><option value="180">3 minutos</option><option value="300">5 minutos</option></select><p class="hint">Mais tempo usa mais memória (até cerca de 19 MB de áudio para 5 min com duas fontes). Ao aumentar, o tempo adicional fica disponível gradualmente. Diminuir descarta o trecho mais antigo. A duração só pode ser alterada sem gravação ou transcrição em andamento.</p><p id="retroactive-settings-state" class="hint" role="status"></p></section><section class="settings-card"><h1>Imagens da reunião</h1><button id="image-window-choose" type="button">Escolher uma janela…</button><p id="image-window-state" class="hint" role="status"></p><p class="hint">A captura é manual e só funciona durante uma gravação. O Memora salva um PNG local na resolução da janela e associa a imagem ao instante do acionamento.</p></section>
+<details id="openai-usage" class="openai-usage">
+  <summary>
+    <strong>Uso da API</strong>
+    <span id="openai-usage-summary">Últimos 7 dias</span>
+  </summary>
+  <div class="openai-usage-body">
+    <label class="sr-only" for="openai-usage-period">Período de uso</label>
+    <select id="openai-usage-period">
+      <option value="7">Últimos 7 dias</option>
+      <option value="30">Últimos 30 dias</option>
+    </select>
+    <dl class="openai-usage-totals">
+      <div><dt>Tokens de entrada</dt><dd id="openai-usage-input">—</dd></div>
+      <div><dt>Tokens de saída</dt><dd id="openai-usage-output">—</dd></div>
+      <div><dt>Áudio transcrito</dt><dd id="openai-usage-audio">—</dd></div>
+      <div><dt>Custo estimado</dt><dd id="openai-usage-cost">—</dd></div>
+    </dl>
+    <figure id="openai-usage-chart" class="openai-usage-chart" hidden>
+      <figcaption id="openai-usage-title">Tokens por dia</figcaption>
+      <div class="openai-usage-plot">
+        <div id="openai-usage-scale" class="openai-usage-scale" aria-hidden="true"></div>
+        <svg id="openai-usage-bars" viewBox="0 0 600 144" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="openai-usage-dates" class="openai-usage-dates" aria-hidden="true"></div>
+      </div>
+      <div id="openai-usage-legend" class="openai-usage-legend" aria-hidden="true">
+        <span class="usage-entry">Entrada</span><span class="usage-exit">Saída</span>
+      </div>
+      <table class="sr-only">
+        <caption id="openai-usage-caption">Tokens por dia</caption>
+        <thead><tr><th scope="col">Dia</th><th id="openai-usage-column" scope="col">Entrada</th><th id="openai-usage-output-column" scope="col">Saída</th></tr></thead>
+        <tbody id="openai-usage-values"></tbody>
+      </table>
+    </figure>
+    <p id="openai-usage-state" class="hint" role="status"></p>
+    <p id="openai-usage-note" class="hint">Uso registrado pelo Memora. O áudio é somado por canal.</p>
+  </div>
+</details>
+<section class="settings-card openai-settings-card">
+  <h1>OpenAI</h1>
+  <div class="openai-setting">
+    <label class="check"><input id="openai-enabled" type="checkbox" aria-describedby="openai-consent-note">Ativar OpenAI e autorizar envio de dados</label>
+    <p id="openai-consent-note" class="hint">O envio de áudio ou texto pode gerar cobrança.</p>
+  </div>
+
+  <fieldset id="openai-options" class="openai-options" aria-label="Opções da integração OpenAI" disabled>
+    <form id="openai-key-form" class="openai-setting">
+      <label class="field" for="openai-key">Chave da API</label>
+      <div class="input-action">
+        <input id="openai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Insira sua chave da API" aria-describedby="openai-key-state" required>
+        <button type="submit">Salvar chave</button>
+        <button id="openai-key-test" type="button" title="Testar a chave salva" disabled>Testar</button>
+      </div>
+      <div class="openai-key-meta">
+        <p id="openai-key-state" class="hint" role="status"></p>
+        <button id="openai-key-remove" type="button" class="text-button" hidden>Remover chave</button>
+      </div>
+      <p id="openai-key-test-state" class="hint" role="status"></p>
+    </form>
+
+    <div class="openai-setting">
+      <label class="field" for="openai-file-model">Transcrição final</label>
+      <select id="openai-file-model">
+        <option value="local">Processar tudo no Mac</option>
+        <option value="gpt-transcribe">Transcrever com OpenAI · gpt-transcribe</option>
+      </select>
+      <label id="openai-diarization-option" class="check" hidden><input id="openai-diarization" type="checkbox" checked>Separar falantes no Mac</label>
+    </div>
+
+    <div class="openai-setting" role="group" aria-labelledby="openai-live-heading">
+      <h3 id="openai-live-heading" class="field">Durante a gravação</h3>
+      <label class="check"><input id="openai-live-enabled" type="checkbox">Gerar prévia ao vivo com OpenAI</label>
+    </div>
+
+    <div class="openai-setting">
+      <label class="field" for="openai-text-model">Perguntas e resumo</label>
+      <select id="openai-text-model">
+        <option value="">Desativados</option>
+      </select>
+      <label id="openai-summary-option" class="check" hidden><input id="openai-summary-enabled" type="checkbox">Gerar resumo automaticamente</label>
+    </div>
+  </fieldset>
+  <button id="openai-settings-save" type="button">Salvar opções</button>
+  <p id="openai-settings-state" class="hint" role="status"></p>
+</section>
+<section class="settings-card accessibility-settings">
+  <h1>Atalhos globais</h1>
+  <p id="shortcut-key-help" class="sr-only">Pressione uma tecla F ou uma combinação de teclas.</p>
+  <div class="shortcut-list">
+    <div class="shortcut-row">
+      <div class="shortcut-copy">
+        <label for="shortcut-input">Gravar ou parar</label>
+        <p id="shortcut-state" class="hint" role="status">Funciona mesmo fora do Memora.</p>
+      </div>
+      <div class="shortcut-editor">
+        <input id="shortcut-input" readonly aria-describedby="shortcut-state shortcut-key-help">
+        <span id="shortcut-keys" class="shortcut-keys" aria-hidden="true"></span>
+      </div>
+      <button id="shortcut-save" type="button" class="shortcut-save" aria-label="Salvar atalho para gravar ou parar">Salvar</button>
+      <button id="shortcut-disable" type="button" class="shortcut-disable" aria-label="Desativar atalho para gravar ou parar">Desativar</button>
+    </div>
+    <div class="shortcut-row">
+      <div class="shortcut-copy">
+        <label for="marker-shortcut-input">Marcar momento</label>
+        <p id="marker-shortcut-state" class="hint" role="status">Durante a gravação.</p>
+      </div>
+      <div class="shortcut-editor">
+        <input id="marker-shortcut-input" readonly aria-describedby="marker-shortcut-state shortcut-key-help">
+        <span id="marker-shortcut-keys" class="shortcut-keys" aria-hidden="true"></span>
+      </div>
+      <button id="marker-shortcut-save" type="button" class="shortcut-save" aria-label="Salvar atalho para marcar momento">Salvar</button>
+      <button id="marker-shortcut-disable" type="button" class="shortcut-disable" aria-label="Desativar atalho para marcar momento">Desativar</button>
+    </div>
+    <div class="shortcut-row">
+      <div class="shortcut-copy">
+        <label for="image-shortcut-input">Capturar imagem</label>
+        <p id="image-shortcut-state" class="hint" role="status">Durante a gravação.</p>
+      </div>
+      <div class="shortcut-editor">
+        <input id="image-shortcut-input" readonly aria-describedby="image-shortcut-state shortcut-key-help">
+        <span id="image-shortcut-keys" class="shortcut-keys" aria-hidden="true"></span>
+      </div>
+      <button id="image-shortcut-save" type="button" class="shortcut-save" aria-label="Salvar atalho para capturar imagem">Salvar</button>
+      <button id="image-shortcut-disable" type="button" class="shortcut-disable" aria-label="Desativar atalho para capturar imagem">Desativar</button>
+    </div>
+  </div>
+  <div class="popover-setting">
+    <div>
+      <label for="feedback-enabled">Mostrar popover ao iniciar e parar</label>
+      <p id="feedback-note" class="hint">A janela acompanha a Mesa atual.</p>
+    </div>
+    <input id="feedback-enabled" type="checkbox" role="switch" aria-describedby="feedback-note">
+  </div>
+<form id="user-name-form"><label class="field" for="user-name">Seu nome no microfone</label><div class="input-action"><input id="user-name" maxlength="100" autocomplete="name"><button id="user-name-save" type="submit">Salvar</button></div><p class="hint">Aplicado automaticamente ao grupo único e claro do microfone. Nomes e correções manuais têm prioridade.</p><p id="user-name-state" class="hint" role="status"></p></form><form id="speech-warning-form"><label class="check"><input type="checkbox" id="speech-warning">Perguntar se desejo continuar quando não houver fala</label><label class="field" for="speech-warning-seconds">Intervalo sem fala (segundos)</label><div class="input-action"><input id="speech-warning-seconds" type="number" min="60" max="3600" step="1"><button id="speech-warning-save" type="submit">Salvar aviso</button></div><p id="speech-warning-state" class="hint" role="status"></p></form></section></div>
+</main><script type="module" src="settings-layout.js"></script><script type="module" src="navigation.js"></script><script type="module" src="workspace.js"></script></body></html>

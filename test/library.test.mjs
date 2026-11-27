@@ -19,5 +19,5 @@ test('meeting rename changes only metadata title and survives reopening with aud
  const files=['microphone.wav','transcript.json','transcript.txt','speaker-names.json'],before=files.map(file=>fs.readFileSync(path.join(session.directory,file))),metadata={...store.sessions.get(session.id).metadata};
  library.rename(session.id,'  Planejamento final  ');for(const [index,file]of files.entries())assert.deepEqual(fs.readFileSync(path.join(session.directory,file)),before[index]);
  assert.deepEqual(store.sessions.get(session.id).metadata,{...metadata,title:'Planejamento final'});const reopened=new RecordingStore(store.root);assert.equal(reopened.sessions.get(session.id).directory,session.directory);assert.equal(reopened.list().find(value=>value.id===session.id).title,'Planejamento final');
- store.job={id:session.id};assert.throws(()=>library.rename(session.id,'Não salvar'),/Aguarde/);store.job=null;assert.equal(library.transcript(session.id).title,'Planejamento final');
+ store.job={id:session.id};library.rename(session.id,'Renomeada durante análise');store.job=null;assert.equal(library.transcript(session.id).title,'Renomeada durante análise');
 });

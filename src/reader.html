@@ -3,45 +3,168 @@
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
- <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; media-src blob:; object-src 'none'; base-uri 'none'">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' blob:; media-src blob: memora-audio:; object-src 'none'; base-uri 'none'">
  <title>Memora · Transcrição</title>
  <link rel="stylesheet" href="reader.css">
+ <link rel="stylesheet" href="app-theme.css"><link rel="stylesheet" href="reader-redesign.css">
 </head>
 <body>
- <header><strong>Memora</strong><button id="reader-close" type="button">Fechar</button></header>
+ <header><img src="../assets/memora-icon.svg" width="28" height="28" alt=""><strong>Memora</strong><nav class="main-tabs" aria-label="Navegação"><button type="button" data-view="history">Histórico</button><button type="button" data-view="reader">Transcrição</button><button type="button" data-view="settings">Configurações</button><button type="button" data-view="storage">Armazenamento</button></nav><span id="navigation-state" class="sr-only" role="status"></span><button id="reader-close" type="button">Fechar</button></header>
  <main>
-  <div class="reader-heading"><h1 id="reader-title">Carregando…</h1><button id="reader-rename" type="button" aria-controls="reader-rename-form" aria-expanded="false" disabled>Renomear reunião</button></div>
+ <div id="reader-loading" role="status" aria-live="polite" hidden></div>
+  <div class="reader-heading">
+   <div class="reader-identity"><h1 id="reader-title" tabindex="-1">Carregando…</h1></div>
+   <div class="reader-actions">
+    <button id="reader-limits" class="reader-action" type="button" aria-label="Limites" title="Definir os limites da transcrição" popovertarget="reader-limits-popover" disabled>
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5H4v14h3m10-14h3v14h-3M8 12h8m-5-3v6m3-6v6"/></svg>
+    </button>
+    <div class="reader-transcription-action">
+     <button id="reader-retranscribe" class="reader-action reader-action-primary" type="button" aria-label="Transcrever" title="Transcrever" aria-describedby="reader-retranscribe-state" disabled>
+      <svg class="reader-action-transcribe" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M12 6v13m-3 0h6M4 6v3m16-3v3"/></svg>
+      <svg class="reader-action-repeat" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.7 7.5M3 5v6h6"/></svg>
+     </button>
+     <div id="reader-progress" class="reader-progress" hidden>
+      <span id="reader-progress-label"></span>
+      <progress id="reader-progress-bar" max="100" aria-label="Progresso da transcrição"></progress>
+     </div>
+    </div>
+    <button id="reader-export" class="reader-action" type="button" aria-label="Exportar texto revisado" title="Exportar texto revisado">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
+    </button>
+    <button id="reader-chat-toggle" class="reader-action" type="button" aria-label="Abrir chat" title="Abrir chat" aria-controls="reader-ai" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5zm4 5h8m-8 3h5"/></svg></button>
+    <button id="reader-rename" class="reader-action" type="button" aria-label="Renomear reunião" title="Renomear reunião" aria-controls="reader-rename-form" aria-expanded="false" disabled>
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6.5 3 3M4 20l4.8-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z"/></svg>
+    </button>
+   </div>
+  </div>
+  <div id="reader-limits-popover" popover role="dialog" aria-labelledby="reader-limits-title">
+   <form id="reader-limits-form">
+    <h2 id="reader-limits-title">Intervalo da transcrição</h2>
+    <div class="reader-limit-field"><label for="reader-limit-start">Início</label><input id="reader-limit-start" type="text" inputmode="text" autocomplete="off" required autofocus><button id="reader-limit-use-start" type="button">Usar posição atual</button></div>
+    <div class="reader-limit-field"><label for="reader-limit-end">Fim</label><input id="reader-limit-end" type="text" inputmode="text" autocomplete="off" required><button id="reader-limit-use-end" type="button">Usar posição atual</button></div>
+    <p id="reader-limits-error" role="alert" hidden></p>
+    <div class="reader-limit-actions"><button id="reader-split-open" type="button" hidden>Dividir gravação</button><button id="reader-limit-reset" type="button">Gravação inteira</button><button class="primary" type="submit">Aplicar</button></div>
+   </form>
+  </div>
+  <p id="reader-retranscribe-state" class="timing-note" role="status" aria-live="polite" hidden></p>
   <form id="reader-rename-form" hidden>
    <label for="reader-rename-title">Nome da reunião</label>
    <div class="rename-actions"><input id="reader-rename-title" aria-describedby="reader-rename-state" maxlength="160" required autocomplete="off"><button id="reader-rename-save" type="submit">Salvar</button><button id="reader-rename-cancel" type="button">Cancelar</button></div>
   </form>
   <p id="reader-rename-state" role="status" aria-live="polite" hidden></p>
-  <details id="reader-info">
-   <summary id="reader-info-summary" title="Informações da transcrição">
-    <span id="reader-meta"></span><span class="info-icon" aria-hidden="true">i</span><span id="reader-warning-indicator" class="review-badge" hidden>Revisar</span>
-   </summary>
-   <div class="reader-info-content">
-    <p id="reader-details-meta"></p>
-    <p class="timing-note">Os tempos originais vêm do Whisper. “~” indica horário aproximado de uma frase dentro do trecho.</p>
-    <p id="playback-note"></p>
-    <p>Transcrição local. A origem Microfone ou Computador não identifica uma pessoa. Nomes são salvos apenas nesta gravação; trechos incertos e interrupções são preservados.</p>
-    <p id="reader-warning" role="status" hidden></p>
-   </div>
-  </details>
-  <section id="playback" aria-label="Reprodução do trecho selecionado">
-   <div class="playback-controls"><audio id="phrase-audio" aria-label="Áudio do trecho selecionado" controls preload="none"></audio><button id="playback-stop" type="button" aria-label="Parar reprodução" title="Parar reprodução" hidden>■</button></div>
-   <p id="playback-state" role="status" aria-live="polite"></p>
+  <aside id="reader-details-rail" class="reader-sidebar-rail reader-details-rail" aria-label="Detalhes">
+   <button id="reader-details" class="reader-action" type="button" aria-label="Abrir detalhes" title="Abrir detalhes" aria-controls="reader-review-dock" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M14 5v14"/></svg>
+   </button>
+  </aside>
+  <section id="reader-summary-card" class="summary-artifact" aria-label="Resumo da reunião" hidden>
+   <button id="reader-summary-generate" type="button" disabled>Gerar resumo</button>
+   <h2 id="reader-summary-heading">Resumo da reunião</h2>
+   <details id="openai-summary" open hidden><summary>Resumo da reunião</summary><div id="openai-summary-content"></div></details>
+   <p id="reader-summary-state" role="status" aria-live="polite"></p>
   </section>
-  <details id="marker-settings"><summary>Marcadores <span id="marker-count" class="count">0</span></summary><p class="timing-note">Selecione um horário para ir ao trecho. O áudio só toca ao pressionar Ouvir.</p><div id="marker-list"></div><p id="marker-state" role="status"></p></details>
+  <aside id="reader-ai" class="reader-ai" aria-label="Chat da reunião" hidden>
+   <div class="reader-chat-heading"><h2>Chat da reunião</h2><button id="reader-chat-close" class="reader-icon" type="button" aria-label="Recolher chat" title="Recolher chat">×</button></div>
+   <p id="reader-ai-reason" role="status"></p>
+   <div id="reader-ai-answer" role="log" aria-live="polite"></div>
+   <p id="reader-ai-state" role="status" aria-live="polite"></p>
+   <div id="reader-context-controls" hidden>
+    <button id="reader-context-trigger" type="button" popovertarget="reader-context-popover" title="Ver contexto"><span id="reader-context-label">Contexto</span><meter id="reader-context-meter" min="0" max="100" value="0" aria-hidden="true"></meter></button>
+    <button id="reader-chat-clear" class="reader-icon" type="button" title="Limpar contexto" aria-label="Limpar contexto" disabled>↺</button>
+   </div>
+   <div id="reader-context-popover" class="reader-menu" popover aria-label="Contexto da reunião">
+    <p id="reader-context-detail"></p>
+    <label id="reader-context-fallback" hidden><input id="reader-context-excerpts" type="checkbox"> Consultar por trechos relevantes</label>
+   </div>
+   <form id="reader-question-form">
+    <button id="reader-comment-count" type="button" popovertarget="reader-comment-list" hidden></button>
+    <textarea id="reader-question" rows="3" maxlength="2000" aria-label="Mensagem para o chat" placeholder="Pergunte sobre a reunião"></textarea>
+    <div class="reader-chat-send">
+     <button id="reader-question-send" type="submit" title="Enviar mensagem e anotações" aria-label="Enviar mensagem e anotações" disabled>↑</button>
+    </div>
+   </form>
+   <p id="reader-ai-notice"></p>
+  </aside>
+  <div id="reader-comment-list" class="reader-menu reader-comment-list" popover aria-label="Anotações"></div>
+  <div id="reader-selection-menu" class="reader-menu reader-selection-menu" popover aria-label="Ações do texto selecionado">
+   <button id="reader-selection-copy" type="button">Copiar</button><button id="reader-selection-comment" type="button">Comentar</button>
+  </div>
+  <form id="reader-comment-popover" class="reader-menu reader-comment-popover" popover aria-label="Anotação no trecho">
+   <blockquote id="reader-comment-quote"></blockquote>
+   <label for="reader-comment-text" class="sr-only">Anotação</label>
+   <textarea id="reader-comment-text" rows="3" maxlength="1000" required placeholder="Comente este trecho"></textarea>
+   <p id="reader-comment-state" role="status" hidden></p>
+   <div class="reader-comment-actions">
+    <button id="reader-comment-remove" type="button" hidden>Remover</button>
+    <button id="reader-comment-cancel" type="button">Fechar</button>
+    <button id="reader-comment-save" class="primary" type="submit">Salvar</button>
+   </div>
+  </form>
+  <div id="reader-info" class="reader-meta"><span id="reader-meta"></span><span id="reader-warning-indicator" class="review-badge" hidden>Revisar</span></div>
+  <section id="playback" aria-label="Reprodução da reunião">
+   <div class="playback-controls">
+    <button id="reader-audio-full" type="button" aria-pressed="false" disabled>Na íntegra</button>
+    <div class="playback-main">
+     <p id="player-context" class="player-context">Áudio da reunião: na íntegra</p>
+     <audio id="reader-full-audio" aria-label="Áudio integral da reunião" controls preload="metadata" hidden></audio>
+     <audio id="phrase-audio" aria-label="Áudio do trecho selecionado" controls preload="none" hidden></audio>
+    </div>
+    <button id="playback-stop" type="button" aria-label="Voltar ao áudio integral" title="Voltar ao áudio integral" hidden>■</button>
+    <label id="playback-output" hidden>
+     <span>Saída de áudio</span>
+     <select id="playback-output-select" aria-describedby="playback-output-state">
+      <option value="">Padrão do Mac</option>
+     </select>
+    </label>
+   </div>
+   <p id="playback-state" role="status" aria-live="polite"></p>
+   <p id="playback-output-state" role="status"></p>
+  </section>
+
+  <details id="marker-settings"><summary>Marcadores <span id="marker-count" class="count">0</span></summary><div id="marker-list"></div><p id="marker-state" role="status"></p></details>
   <details id="speaker-settings">
    <summary id="speaker-summary">Falantes <span id="speaker-count" class="count">0</span></summary>
-   <p id="speaker-note" class="timing-note">Ouça uma amostra antes de confirmar o nome. Os nomes valem apenas para esta gravação.</p>
    <p id="speaker-empty" class="timing-note" hidden></p>
-   <div id="speaker-list"></div><p id="speaker-state" role="status"></p>
+   <p id="decision-notice" class="timing-note" role="status" hidden></p><select id="speaker-select" aria-label="Selecionar falante" hidden></select><div id="speaker-list"></div><details id="speaker-decisions-section"><summary>Removidos e junções</summary><div id="speaker-decisions"></div></details><p id="speaker-state" role="status"></p>
   </details>
+  <p id="word-navigation-state" class="sr-only" role="status" aria-live="polite"></p>
+  <p id="text-edit-notice" class="timing-note" role="status" aria-live="polite" hidden></p>
+  <section id="reader-skeleton" hidden aria-labelledby="reader-skeleton-state">
+   <p id="reader-skeleton-state" role="status">Transcrição ainda não feita</p>
+   <div class="reader-skeleton-summary" aria-hidden="true"><span></span><span></span><span></span></div>
+   <div class="reader-skeleton-lines" aria-hidden="true">
+    <div><span></span><span></span><span></span><span></span></div>
+    <div><span></span><span></span><span></span><span></span></div>
+    <div><span></span><span></span><span></span><span></span></div>
+    <div><span></span><span></span><span></span><span></span></div>
+   </div>
+  </section>
   <div id="reader-content" aria-live="polite"></div>
+  <div id="reader-more" aria-hidden="true" hidden></div>
   <p id="reader-error" role="alert" hidden></p>
  </main>
- <script type="module" src="reader.js"></script>
+ <dialog id="reader-split-dialog" aria-labelledby="reader-split-title">
+  <form id="reader-split-form">
+   <h2 id="reader-split-title">Dividir gravação</h2>
+   <label for="reader-split-time">Ponto da divisão</label>
+   <input id="reader-split-time" type="text" placeholder="mm:ss" required autocomplete="off">
+   <p>A gravação original será substituída por duas reuniões no Histórico.</p>
+   <p id="reader-split-state" role="alert" hidden></p>
+   <div class="text-editor-actions"><button id="reader-split-close" type="button">Cancelar</button><button id="reader-split-submit" class="primary" type="submit">Continuar</button></div>
+  </form>
+ </dialog>
+ <dialog id="reader-image-modal" aria-labelledby="reader-image-caption">
+  <div class="reader-image-head"><p id="reader-image-caption"></p><button id="reader-image-close" type="button" class="reader-icon" aria-label="Fechar imagem" title="Fechar imagem">×</button></div>
+  <img id="reader-image-full" alt="">
+ </dialog>
+ <dialog id="text-editor" aria-labelledby="text-editor-title" aria-describedby="text-editor-context">
+  <form id="text-editor-form">
+   <h2 id="text-editor-title">Editar bloco</h2><p id="text-editor-context" class="timing-note"></p>
+   <div id="text-editor-fields"><textarea id="text-editor-input" class="block-text-input" rows="3" maxlength="20000" required aria-describedby="text-editor-state"></textarea></div>
+   <p id="text-editor-state" role="status" aria-live="polite"></p>
+   <div class="text-editor-actions"><button id="text-editor-cancel" type="button">Cancelar</button><button id="text-editor-save" type="submit">Salvar bloco</button></div>
+  </form>
+ </dialog>
+ <script type="module" src="reader-layout.js"></script><script type="module" src="navigation.js"></script><script type="module" src="reader.js"></script>
 </body>
 </html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>Memora · Armazenamento</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="app-theme.css">
+  <link rel="stylesheet" href="storage.css">
+</head>
+<body class="storage-window">
+  <header class="window-header">
+    <img src="../assets/memora-icon.svg" width="28" height="28" alt="">
+    <strong>Memora</strong>
+    <nav class="main-tabs" aria-label="Navegação">
+      <button type="button" data-view="history">Histórico</button>
+      <button type="button" data-view="reader">Transcrição</button>
+      <button type="button" data-view="settings">Configurações</button>
+      <button type="button" data-view="storage" aria-current="page">Armazenamento</button>
+    </nav>
+    <button id="window-close" type="button">Fechar</button>
+  </header>
+
+  <main class="storage-page">
+    <h1>Armazenamento</h1>
+    <div class="storage-overview">
+      <section class="storage-panel" aria-labelledby="disk-heading">
+        <div class="disk-heading">
+          <h2 id="disk-heading">Espaço em disco</h2>
+          <button id="disk-refresh" class="text-button" type="button">Atualizar</button>
+        </div>
+        <p class="storage-metric"><strong id="disk-total">—</strong><span>em arquivos contabilizados</span></p>
+        <svg class="disk-bar" id="disk-bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
+          <rect class="disk-engine" width="0" height="1"></rect>
+          <rect class="disk-audio" width="0" height="1"></rect>
+          <rect class="disk-images" width="0" height="1"></rect>
+          <rect class="disk-transcripts" width="0" height="1"></rect>
+          <rect class="disk-other" width="0" height="1"></rect>
+        </svg>
+        <dl class="disk-legend">
+          <div class="disk-engine"><dt>Modelos e caches</dt><dd id="disk-engine">—</dd></div>
+          <div class="disk-audio"><dt>Áudios</dt><dd id="disk-audio">—</dd></div>
+          <div class="disk-images"><dt>Imagens</dt><dd id="disk-images">—</dd></div>
+          <div class="disk-transcripts"><dt>Transcrições</dt><dd id="disk-transcripts">—</dd></div>
+          <div class="disk-other"><dt>Outros arquivos</dt><dd id="disk-other">—</dd></div>
+        </dl>
+        <p id="disk-state" class="storage-note" role="status"></p>
+      </section>
+
+      <section class="storage-panel" aria-labelledby="ram-heading">
+        <h2 id="ram-heading">Memória RAM</h2>
+        <p class="storage-metric"><strong id="ram-total">—</strong><span id="ram-caption">medindo…</span></p>
+        <div class="ram-chart" aria-hidden="true">
+          <div class="ram-scale"><span id="ram-max">—</span><span id="ram-mid">—</span><span>0</span></div>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path class="ram-grid" d="M0 0H100 M0 50H100 M0 100H100 M0 0V100"></path>
+            <path class="ram-models" id="ram-models-line"></path>
+            <path class="ram-memora" id="ram-total-line"></path>
+          </svg>
+          <div class="ram-time"><span id="ram-start">10 s atrás</span><span>Agora</span></div>
+        </div>
+        <dl class="ram-legend">
+          <div class="ram-memora"><dt>Total do Memora</dt><dd class="sr-only" id="ram-total-label">Aguardando medição</dd></div>
+          <div class="ram-models"><dt>Modelos em execução</dt><dd id="ram-models-label">—</dd></div>
+        </dl>
+        <p id="ram-state" class="storage-note" role="status"></p>
+      </section>
+    </div>
+
+    <section class="storage-cleanup" aria-labelledby="cleanup-heading">
+      <h2 id="cleanup-heading">Limpeza de arquivos</h2>
+      <p class="storage-note" id="storage-recoverable">Calculando o espaço recuperável…</p>
+      <form id="cleanup-form">
+        <label for="cleanup-date">Sessões até <input id="cleanup-date" type="date" required></label>
+        <label for="cleanup-mode">O que apagar
+          <select id="cleanup-mode">
+            <option value="all">Tudo</option>
+            <option value="audio" selected>Somente áudio</option>
+            <option value="images">Somente imagem</option>
+            <option value="audio-images">Áudio e imagem</option>
+          </select>
+        </label>
+        <button id="cleanup-preview" class="primary" type="submit">Revisar limpeza</button>
+      </form>
+      <div id="cleanup-review" class="cleanup-review" hidden>
+        <strong id="cleanup-summary"></strong>
+        <p id="cleanup-detail" class="storage-note"></p>
+        <div class="cleanup-actions">
+          <button id="cleanup-cancel" type="button">Cancelar</button>
+          <button id="cleanup-apply" class="danger" type="button">Excluir arquivos revisados</button>
+        </div>
+      </div>
+      <p id="cleanup-state" class="storage-note" role="status"></p>
+    </section>
+  </main>
+
+  <script type="module" src="navigation.js"></script>
+  <script type="module" src="storage.js"></script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 const fs=require('node:fs'),path=require('node:path');const {randomUUID,createHash}=require('node:crypto');
+const {summarySource,summaryRange}=require('./reader-markdown.mjs');
 function read(file,empty){try{const s=fs.lstatSync(file);if(!s.isFile()||s.size>2*1024*1024)throw Error('Anotações inválidas.');const value=JSON.parse(fs.readFileSync(file,'utf8'));if(!value||typeof value!=='object'||Array.isArray(value))throw Error();return value;}catch(e){if(e.code==='ENOENT')return structuredClone(empty);throw Error('Não foi possível ler as anotações desta gravação. O arquivo existente foi preservado.');}}
 function write(file,data){if(fs.existsSync(file)&&!fs.lstatSync(file).isFile())throw Error('Arquivo de anotações inválido.');const tmp=file+'.'+randomUUID()+'.tmp';let fd;try{fd=fs.openSync(tmp,'wx',0o600);fs.writeFileSync(fd,JSON.stringify(data,null,2));fs.fsyncSync(fd);fs.closeSync(fd);fd=undefined;fs.renameSync(tmp,file);}catch(e){if(fd!==undefined)fs.closeSync(fd);try{fs.unlinkSync(tmp);}catch{}throw e;}}
 const emptyNotes={schemaVersion:1,tags:[],markers:[]},emptyReview={schemaVersion:1,byRevision:{}};
@@ -19,6 +20,53 @@ class MeetingAnnotations{
  }
  markActive(label){const a=this.library.store.active;if(!a||!a.metadata.samples)throw Error('Inicie uma gravação antes de marcar um momento.');const marker=this.addMarker(a.metadata.id,a.metadata.samples/16,label,{active:true});return {...marker,sessionId:a.metadata.id,count:this.notes(a.metadata.id).markers.length};}
  removeMarker(id,markerId){if(this.library.protected(id))throw Error('Aguarde a gravação ou análise terminar.');const n=this.notes(id);if(!n.markers.some(m=>m.id===markerId))throw Error('Marcador desatualizado.');n.markers=n.markers.filter(m=>m.id!==markerId);write(this.file(id,'annotations.json'),n);return n.markers;}
+ comments(id){
+  const value=read(this.file(id,'reader-comments.json'),{schemaVersion:1,nextNumber:1,items:[]});
+  if(value.schemaVersion!==1||!Number.isSafeInteger(value.nextNumber)||!Array.isArray(value.items)||value.items.length>200)throw Error('Formato de comentários inválido.');
+  return value;
+ }
+ changeComment(id,revision,change,readTranscript=()=>this.library.transcript(id)){
+  if(this.library.protected(id))throw Error('Aguarde a análise ou edição terminar.');
+  const data=readTranscript();
+  if(data.revision!==revision)throw Error('A transcrição mudou. Atualize antes de editar anotações.');
+  const saved=this.comments(id);
+  const previous=saved.items.find(item=>item.id===change?.id);
+  if(change?.type==='remove'){
+   if(!previous)throw Error('Anotação indisponível.');
+   saved.items=saved.items.filter(item=>item.id!==previous.id);
+  }else{
+   const text=typeof change?.text==='string'?change.text.trim():'';
+   if(!text||text.length>1000||text.includes('\0'))throw Error('Digite uma anotação de até 1000 caracteres.');
+   if(change.type==='edit'&&previous){previous.text=text;previous.sent=false;}
+   else if(change.type==='add'){
+    const ranges=Array.isArray(change.ranges)?change.ranges:[change];
+    if(!ranges.length||ranges.length>32)throw Error('Selecione até 32 trechos para uma anotação.');
+    const source=change.kind==='summary'?summarySource(data.summary,revision):null;
+    const anchors=ranges.map(range=>{
+     const {segmentId,blockId,start,end}=range;
+     if(change.kind==='summary'){
+      const {quote}=summaryRange(source,change.summaryId,range);
+      return {kind:'summary',summaryId:source.id,blockId,start,end,quote};
+     }
+     const segment=data.segments.find(item=>item.segmentId===segmentId);
+     if(!segment||!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<=start||end>segment.text.length)throw Error('Trecho desatualizado. Selecione novamente.');
+     return {segmentId,start,end,quote:segment.text.slice(start,end),timeMs:segment.startMs};
+    });
+    const quote=anchors.map(anchor=>anchor.quote).join(' ');
+    if(quote.length>2000)throw Error('Selecione um texto de até 2000 caracteres.');
+    if(saved.items.length>=200)throw Error('Limite de 200 anotações nesta reunião.');
+    saved.items.push({...anchors[0],id:randomUUID(),number:saved.nextNumber++,anchors,quote,text,sent:false});
+   }else throw Error('Anotação indisponível.');
+  }
+  write(this.file(id,'reader-comments.json'),saved);
+  return saved.items;
+ }
+ markCommentsSent(id,items){
+  const saved=this.comments(id),sent=new Map(items.map(item=>[item.id,item.text]));
+  for(const item of saved.items)if(sent.get(item.id)===item.text)item.sent=true;
+  write(this.file(id,'reader-comments.json'),saved);
+  return saved.items;
+ }
  reviews(id){const v=read(this.file(id,'speaker-review.json'),emptyReview);if(v.schemaVersion!==1||!v.byRevision||typeof v.byRevision!=='object'||Array.isArray(v.byRevision)||Object.values(v.byRevision).some(r=>!r||!Array.isArray(r.speakers)||r.speakers.some(s=>!s||typeof s.id!=='string'||typeof s.name!=='string')||!r.corrections||typeof r.corrections!=='object'||Array.isArray(r.corrections)||Object.values(r.corrections).some(c=>!c||typeof c.speakerId!=='string')))throw Error('Revisões inválidas.');return v;}
  decorate(data,rawRevision){
   let n,r;try{n=this.notes(data.id);}catch(e){n=structuredClone(emptyNotes);data.warning=[data.warning,e.message].filter(Boolean).join(' ');}try{r=this.reviews(data.id).byRevision[rawRevision]||{speakers:[],corrections:{}};}catch(e){r={speakers:[],corrections:{}};data.warning=[data.warning,e.message].filter(Boolean).join(' ');}const names=this.library.speakerNames(data.id,data.resultId);
@@ -42,4 +90,4 @@ class MeetingAnnotations{
   write(this.file(id,'speaker-review.json'),all);return this.library.transcript(id);
  }
 }
-module.exports={MeetingAnnotations,normalizeTags};
+module.exports={MeetingAnnotations,normalizeTags,readAnnotation:read,writeAnnotation:write};

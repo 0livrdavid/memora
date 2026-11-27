@@ -1,5 +1,6 @@
 import Foundation
 import CoreAudio
+import AppKit
 import Darwin
 
 struct Failure: Error, CustomStringConvertible {
@@ -46,6 +47,66 @@ func nominalRate(_ device: AudioObjectID) -> Double {
 }
 func isOwnCapture(_ uid: String) -> Bool { uid == "local.sonora.capture" || uid.hasPrefix("local.sonora.capture.") }
 func canTapOutput(uid: String, outputChannels: Int) -> Bool { !uid.isEmpty && outputChannels > 0 && !isOwnCapture(uid) }
+// Selection is based on the enclosing application's bundle, never a loose prefix.
+func appBundleURL(_ path: String) -> URL? {
+    let parts = URL(fileURLWithPath: path).standardized.pathComponents
+    guard let index = parts.firstIndex(where: { $0.hasSuffix(".app") }) else { return nil }
+    return URL(fileURLWithPath: NSString.path(withComponents: Array(parts[0...index])))
+}
+func audioProcesses() throws -> [[String: Any]] {
+    try objects(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList).compactMap { object in
+        guard let pid = try? number(object, kAudioProcessPropertyPID, pid_t(0)), pid > 0 else { return nil }
+        let bundle = (try? string(object, kAudioProcessPropertyBundleID)) ?? ""
+        var bytes = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        let count = proc_pidpath(pid, &bytes, UInt32(bytes.count))
+        let executable = count > 0 ? String(cString: bytes) : ""
+        let root = appBundleURL(executable)
+        let owner = root.flatMap { Bundle(url: $0)?.bundleIdentifier } ?? bundle
+        return ["objectID": object, "pid": pid, "bundleID": bundle, "ownerBundleID": owner]
+    }
+}
+func applicationIcon(_ url: URL) -> String? {
+    let size = 40
+    let icon = NSWorkspace.shared.icon(forFile: url.path)
+    guard let source = icon.cgImage(forProposedRect: nil, context: nil, hints: nil),
+          let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return nil }
+    context.interpolationQuality = .high
+    context.draw(source, in: CGRect(x: 0, y: 0, width: size, height: size))
+    guard let image = context.makeImage() else { return nil }
+    return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.base64EncodedString()
+}
+func applications(includeIcons: Bool = false) -> [[String: Any]] {
+    var result: [String: [String: Any]] = [:]
+    var paths: [String: URL] = [:]
+    func add(_ url: URL, running: Bool) {
+        guard let root = appBundleURL(url.path), let bundle = Bundle(url: root), let id = bundle.bundleIdentifier,
+              !id.hasPrefix("local.sonora."), id != "com.github.Electron" else { return }
+        let name = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String ?? root.deletingPathExtension().lastPathComponent
+        result[id] = ["id": id, "name": name, "running": running || result[id]?["running"] as? Bool == true]
+        if includeIcons { paths[id] = root }
+    }
+    for dir in ["/Applications", NSHomeDirectory()+"/Applications", "/System/Applications"] {
+        for url in (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: dir), includingPropertiesForKeys: nil)) ?? [] where url.pathExtension == "app" { add(url, running: false) }
+    }
+    for app in NSWorkspace.shared.runningApplications { if let url = app.bundleURL { add(url, running: true) } }
+    for (id, url) in paths {
+        if let icon = applicationIcon(url) { result[id]?["icon"] = icon }
+    }
+    return result.values.sorted { ($0["name"] as? String ?? "") < ($1["name"] as? String ?? "") }
+}
+func selectedProcesses(_ processes: [[String: Any]], _ apps: [String]) -> [[String: Any]] {
+    let allowed = Set(apps)
+    return processes.filter { allowed.contains($0["ownerBundleID"] as? String ?? "") && !shouldExclude(bundle: $0["ownerBundleID"] as? String ?? "", pid: pid_t($0["pid"] as? Int ?? 0)) }
+}
+func processSignature(_ values: [[String: Any]]) -> String { values.map { String($0["objectID"] as? UInt32 ?? 0)+":"+($0["ownerBundleID"] as? String ?? "") }.sorted().joined(separator: ",") }
+var activeApps: [String] = [], activeMode = "all", activeProcessSignature = ""
+func filterState() -> [String: Any] {
+    guard activeMode == "apps" else { return ["changed": false] }
+    let signature = processSignature(selectedProcesses((try? audioProcesses()) ?? [], activeApps))
+    return ["changed": signature != activeProcessSignature, "signature": signature]
+}
 func inventory() throws -> [String: Any] {
     let system = AudioObjectID(kAudioObjectSystemObject)
     let defaultID = try number(system, kAudioHardwarePropertyDefaultOutputDevice, AudioObjectID(0))
@@ -55,9 +116,8 @@ func inventory() throws -> [String: Any] {
         let outputChannels = channels(device, kAudioObjectPropertyScopeOutput)
         return ["uid": uid, "label": name, "sampleRate": nominalRate(device), "inputChannels": channels(device, kAudioObjectPropertyScopeInput), "outputChannels": outputChannels, "virtual": transport == kAudioDeviceTransportTypeVirtual, "ownedCapture": isOwnCapture(uid), "captureEligible": canTapOutput(uid: uid, outputChannels: outputChannels), "isDefault": device == defaultID]
     }
-    return ["devices": list, "supported": ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26]
+    return ["devices": list, "supported": ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26, "filterState": filterState(), "audioProcessSignature": processSignature((try? audioProcesses()) ?? [])]
 }
-// Persistent CoreAudio namespace and lease must interoperate with existing installations.
 let stableCaptureUID = "local.sonora.capture"
 var tap = AudioObjectID(0), aggregate = AudioObjectID(0)
 var activeSource = "", activeGeneration = ""
@@ -120,8 +180,7 @@ func reclaimOwned() throws -> [String] {
             guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { throw Failure("Não foi possível verificar o processo de uma captura anterior.") }
             // PIDs are recycled across reboots; an unrelated live process is not a capture owner.
             let executable = String(cString: path)
-            // Recognize active helpers from both current and legacy builds.
-            if ["memora-capture", "sonora-capture"].contains(URL(fileURLWithPath: executable).lastPathComponent) {
+            if URL(fileURLWithPath: executable).lastPathComponent == "sonora-capture" {
                 throw Failure("Uma captura anterior ainda tem processo ativo. Encerre esse Memora antes de tentar novamente.")
             }
         }
@@ -154,10 +213,15 @@ func shouldExclude(bundle: String, pid: pid_t) -> Bool {
     return bundle.hasPrefix("com.github.Electron") || bundle == "local.sonora.memora" || bundle.hasPrefix("local.sonora.memora.") || bundle == "local.sonora.capture" || pid == getpid() || pid == getppid()
 }
 @available(macOS 26.0, *)
-func start(_ uid: String) throws -> [String: Any] {
+func start(_ uid: String, filter: [String: Any] = [:]) throws -> [String: Any] {
+    let mode = filter["mode"] as? String ?? "all", apps = filter["apps"] as? [String] ?? []
+    guard ["all", "apps"].contains(mode), apps.count <= 32, apps.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 255 }) else { throw Failure("Filtro de aplicativos inválido.") }
+    let included = mode == "apps" ? selectedProcesses(try audioProcesses(), apps) : []
+    let signature = processSignature(included)
     try acquireLease()
-    if aggregate != 0 && activeSource == uid && (try? validate(activeResult)) != nil { return activeResult }
+    if aggregate != 0 && activeSource == uid && activeMode == mode && activeApps == apps && activeProcessSignature == signature && (try? validate(activeResult)) != nil { return activeResult }
     try stop()
+    if mode == "apps" && included.isEmpty { throw Failure("Nenhum app selecionado tem uma fonte de áudio disponível. Áudio global não será usado. O microfone pode continuar sozinho.") }
     let list = try inventory()["devices"] as? [[String: Any]] ?? []
     guard list.contains(where: { ($0["uid"] as? String) == uid && ($0["captureEligible"] as? Bool) == true }) else { throw Failure("Escolha uma saída disponível. A entrada temporária do próprio Memora não pode ser usada como saída.") }
     _ = try reclaimOwned()
@@ -171,7 +235,12 @@ func start(_ uid: String) throws -> [String: Any] {
             if !bundle.isEmpty { bundleIDs.insert(bundle) }
         }
     }
-    let description = CATapDescription(excludingProcesses: excluded, deviceUID: uid, stream: 0)
+    let description: CATapDescription
+    if mode == "apps" {
+        description = CATapDescription(processes: included.compactMap { $0["objectID"] as? AudioObjectID }, deviceUID: uid, stream: 0)
+        description.isExclusive = false
+        bundleIDs = Set(apps + included.compactMap { $0["bundleID"] as? String }.filter { !$0.isEmpty })
+    } else { description = CATapDescription(excludingProcesses: excluded, deviceUID: uid, stream: 0) }
     description.name = "Memora · registro do computador"
     description.isPrivate = false
     description.muteBehavior = .unmuted
@@ -189,8 +258,8 @@ func start(_ uid: String) throws -> [String: Any] {
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: description.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]],
         ]
         try check(AudioHardwareCreateAggregateDevice(composition as CFDictionary, &aggregate), "Criar entrada temporária")
-        activeSource = uid; activeGeneration = generation
-        activeResult = ["generation": generation, "label": name, "uid": captureUID, "sourceUID": uid, "excludedBundles": Array(bundleIDs).sorted(), "unmuted": true, "mode": "record", "sourceVirtual": list.first(where: { ($0["uid"] as? String) == uid })?["virtual"] as? Bool ?? false, "scope": "selected-device-stream-0"]
+        activeSource = uid; activeGeneration = generation; activeMode = mode; activeApps = apps; activeProcessSignature = signature
+        activeResult = ["generation": generation, "label": name, "uid": captureUID, "sourceUID": uid, "excludedBundles": Array(bundleIDs).sorted(), "unmuted": true, "mode": "record", "sourceVirtual": list.first(where: { ($0["uid"] as? String) == uid })?["virtual"] as? Bool ?? false, "scope": mode == "apps" ? "selected-apps" : "selected-device-stream-0", "selectedApps": apps, "includedProcessCount": included.count]
         return activeResult
     } catch { let original = error; try stop(); throw original }
 }
@@ -211,6 +280,14 @@ if CommandLine.arguments.contains("--policy-test") {
     reply(0, ["passed": discordRecorded && chromeRecorded && selfExcluded && virtualOutputAccepted && selfTapRejected && inputOnlyRejected, "discordIncludedInRecord": discordRecorded, "chromeIncludedInRecord": chromeRecorded, "selfExcluded": selfExcluded, "captureStarted": false, "virtualOutputAccepted": virtualOutputAccepted, "selfTapRejected": selfTapRejected, "inputOnlyRejected": inputOnlyRejected])
     exit(discordRecorded && chromeRecorded && selfExcluded && virtualOutputAccepted && selfTapRejected && inputOnlyRejected ? 0 : 1)
 }
+if CommandLine.arguments.contains("--apps") {
+    do { reply(0, ["apps": applications(), "processes": try audioProcesses()]) } catch { reply(0, nil, String(describing: error)); exit(1) }
+    exit(0)
+}
+if CommandLine.arguments.contains("--app-picker") {
+    reply(0, ["apps": applications(includeIcons: true)])
+    exit(0)
+}
 if CommandLine.arguments.contains("--list") {
     do { reply(0, try inventory()) } catch { reply(0, nil, String(describing: error)); exit(1) }
     exit(0)
@@ -229,9 +306,10 @@ DispatchQueue.global().async {
             do {
                 switch command["command"] as? String {
                 case "list": reply(id, try inventory())
+                case "apps": reply(id, ["apps": applications(), "processes": try audioProcesses()])
                 case "start":
                     guard #available(macOS 26.0, *) else { throw Failure("Esta versão da captura com exclusão automática requer macOS 26 ou superior.") }
-                    reply(id, try start(command["uid"] as? String ?? ""))
+                    reply(id, try start(command["uid"] as? String ?? "", filter: command["filter"] as? [String: Any] ?? [:]))
                 case "stop": try stop(); reply(id)
                 case "validate": reply(id, try validate(command["identity"] as? [String: Any] ?? [:]))
                 case "cleanup-owned":

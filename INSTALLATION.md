@@ -1,0 +1,11 @@
+# OpenAI opcional · etapa 1 candidata
+
+Build `2026-11-18-openai-files-summary`, descendente do checkpoint de áudio por apps e imagens. Somente checkout/build isolados. Não instalar, publicar, fechar/reiniciar o Memora em uso ou configurar uma chave real. A integração posterior precisa comparar os hashes e preservar alterações concorrentes; reconstruir no checkout canônico para manter bootstrap e histórico, com backup do código/aplicativo/recibo e app ocioso. Não copiar a candidata diretamente para /Applications. Rollback não deve restaurar pastas antigas de gravações sobre dados atuais.
+
+Uso após instalação coordenada: abrir Configurações, ler a declaração de dados/custo, inserir a API key no campo mascarado (somente o usuário), salvar em armazenamento protegido e testar apenas acesso aos modelos. A interface não devolve a chave. Habilitar integração e consentimento, escolher arquivo/texto/diarização separadamente e, se desejado, o resumo separado e seu template. Sem chave, modelo ou opt-in, continuar local. Somente local nesta reunião impede envios dessa reunião. O início retroativo fica local mesmo com cloud; imagens não são enviadas.
+
+Esta candidata implementa Realtime opcional e perguntas digitadas na HUD, ambos desligados por padrão. Testes usam API simulada e áudio sintético. Nenhuma promessa de RT local. Não inclui o modelo legado de diarização cloud com desligamento anunciado em 26/02/2027.
+
+Validado apenas com mocks, áudio/texto sintéticos e armazenamento criptográfico simulado. Dependem de validação autorizada com uma chave inserida pelo próprio usuário: disponibilidade de modelos na conta, permissões reais do Keychain/assinatura, formatos atuais da API, qualidade da transcrição e pós-processamento local, cobrança e latência. Nada foi enviado à conta de David.
+
+Candidata de desenvolvimento, não instalada. Bundle usa bootstrap para o checkout e precisa manter esse caminho. Antes de disponibilizar: validar chave fornecida pelo usuário, modelos na conta, API real, custo, Keychain e captura física. store:false não significa retenção zero; Realtime e Responses podem ter monitoramento de abuso até 30 dias por padrão: https://developers.openai.com/api/docs/guides/your-data.

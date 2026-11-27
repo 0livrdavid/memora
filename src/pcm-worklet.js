@@ -4,6 +4,7 @@ class PCMRecorder extends AudioWorkletProcessor {
   constructor() {
     super(); this.chunks = [[], []]; this.count = 0; this.accepting = true;
     this.port.onmessage = ({ data }) => {
+      if(data?.type==='fence'){this.flush();this.port.postMessage({fence:data.id});return;}
       if (data === 'stop') { this.accepting = false; this.flush(); this.port.postMessage({ stopped: true }); }
     };
   }
@@ -34,4 +35,4 @@ class PCMRecorder extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('memora-pcm', PCMRecorder);
+registerProcessor('sonora-pcm', PCMRecorder);

@@ -18,10 +18,10 @@ export function transcriptBlocks(segments){
  for(const phrase of phrases(segments)){
   const block=blocks.at(-1),previous=block?.phrases.at(-1);
   const merge=block&&reliable(previous)&&reliable(phrase)&&
-   block.speakerId===phrase.speakerId&&block.source===phrase.source&&
+   block.speakerId===phrase.speakerId&&block.source===phrase.source&&block.speakerName===phrase.speakerName&&block.nameOrigin===phrase.nameOrigin&&
    phrase.startMs>=previous.endMs;
   if(merge){block.phrases.push(phrase);block.endMs=phrase.endMs;block.characters+=1+phrase.text.length;block.approximate||=phrase.approximate;block.uncertain||=phrase.uncertain;}
-  else blocks.push({source:phrase.source,speakerId:phrase.speakerId,startMs:phrase.startMs,endMs:phrase.endMs,
+  else blocks.push({source:phrase.source,speakerId:phrase.speakerId,speakerName:phrase.speakerName,nameOrigin:phrase.nameOrigin,startMs:phrase.startMs,endMs:phrase.endMs,
    approximate:phrase.approximate,uncertain:phrase.uncertain,origin:phrase.origin,characters:phrase.text.length,phrases:[phrase]});
  }
  return blocks;

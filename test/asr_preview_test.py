@@ -16,16 +16,19 @@ class Tests(unittest.TestCase):
   self.assertEqual(events[0]['processedMs'],60000)
   self.assertEqual(events[-1]['processedMs'],80000)
   self.assertNotIn('speakerId',events[0]['preview'])
+  self.assertEqual(events[0]['phase'],'Transcrevendo computador no Mac')
  def test_compatibility_fallback_only_after_source_returns(self):
   events=[];raw={'segments':[{'start':0,'end':1,'text':'Fallback'}]}
   class Model:
    def transcribe(self,*args,**kwargs):
     assert not events
     return raw
-  self.assertIs(transcribe_with_preview(Model(),range(16000),'microphone','pt',events.append,0,1000),raw)
+  self.assertIs(transcribe_with_preview(Model(),range(16000),'microphone','pt',events.append,0,1000,retroactive=True),raw)
   self.assertEqual(events[0]['preview']['text'],'Fallback')
+  self.assertEqual(events[0]['phase'],'Transcrevendo início retroativo · microfone no Mac')
+  self.assertEqual(events[-1]['phase'],'Transcrição no Mac concluída · início retroativo · microfone')
  def test_split_output_malformed_and_oversized_lines(self):
-  events=[];s=PreviewSink(events.append,'computer',1000,0,1000)
+  events=[];s=PreviewSink(events.append,'computer',1000,0,1000,'Transcrevendo computador no Mac')
   for char in 'Transcript: [0.0 --> 1.0] Ação\n':s.write(char)
   self.assertEqual(events[0]['preview']['text'],'Ação')
   s.write('Transcript: [0 --> 99] Invalid\n');s.write('x'*40000+'\n');s.write('Transcript: [0 --> 1] Recuperou\n')
